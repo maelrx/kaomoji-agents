@@ -1,20 +1,6 @@
 {
-  "description": "Local Codex hooks for the Kaomoji Agents response mode.",
+  "description": "Silent Codex lifecycle hooks for the optional Kaomoji Agents live companion.",
   "hooks": {
-    "SessionStart": [
-      {
-        "matcher": "startup|resume|clear|compact",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 \"$PLUGIN_ROOT/hooks/kaomoji_hook.py\"",
-            "commandWindows": "py -3 \"%PLUGIN_ROOT%\\hooks\\kaomoji_hook.py\"",
-            "statusMessage": "Loading Kaomoji mode",
-            "additionalContextLimit": 1000
-          }
-        ]
-      }
-    ],
     "UserPromptSubmit": [
       {
         "hooks": [
@@ -22,7 +8,21 @@
             "type": "command",
             "command": "python3 \"$PLUGIN_ROOT/hooks/kaomoji_hook.py\"",
             "commandWindows": "py -3 \"%PLUGIN_ROOT%\\hooks\\kaomoji_hook.py\"",
-            "additionalContextLimit": 1000
+            "async": true,
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$PLUGIN_ROOT/hooks/kaomoji_hook.py\"",
+            "commandWindows": "py -3 \"%PLUGIN_ROOT%\\hooks\\kaomoji_hook.py\"",
+            "async": true,
+            "timeout": 5
           }
         ]
       }

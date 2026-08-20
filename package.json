@@ -1,6 +1,6 @@
 {
   "name": "kaomoji-agents",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Context-aware kaomoji for OpenCode and Codex CLI.",
   "private": false,
   "license": "MIT",

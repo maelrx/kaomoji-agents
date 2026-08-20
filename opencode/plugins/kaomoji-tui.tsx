@@ -81,8 +81,9 @@ const tui: TuiPlugin = async (api) => {
   const anyBusy = () => Object.values(busy()).some(Boolean)
 
   const refresh = () => {
-    const bucket = FACES[moodFor(lastTopic)]
-    setFace(bucket[hash(`${lastTopic}:${tick()}`) % bucket.length])
+    const mood = moodFor(lastTopic)
+    const bucket = FACES[mood]
+    setFace(bucket[hash(`${mood}:${lastTopic}`) % bucket.length])
   }
 
   const nextDelay = () => {

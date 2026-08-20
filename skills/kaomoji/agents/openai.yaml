@@ -1,8 +1,8 @@
 interface:
   display_name: "Kaomoji"
-  short_description: "Add a context-aware kaomoji to natural-language replies"
+  short_description: "Opt into one context-aware kaomoji"
   brand_color: "#ff6bcb"
-  default_prompt: "Use one context-aware kaomoji at the end of this natural-language response."
+  default_prompt: "Use one context-aware kaomoji in this response, when the format allows it."
 
 policy:
   allow_implicit_invocation: false

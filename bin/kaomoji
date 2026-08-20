@@ -1,46 +1,87 @@
 #!/usr/bin/env python3
-"""Toggle the local Codex response-decoration state used by Kaomoji Agents."""
+"""Control and render the local Kaomoji Agents Codex companion."""
 
 from __future__ import annotations
 
 import argparse
+import colorsys
 import json
 import os
-import tempfile
-from datetime import datetime, timezone
+import sys
+import time
 from pathlib import Path
+from typing import Any, Optional
 
 
-def state_path() -> Path:
-    explicit = os.environ.get("KAOMOJI_STATE_FILE")
-    if explicit:
-        return Path(explicit).expanduser()
-    codex_home = os.environ.get("CODEX_HOME")
-    return (Path(codex_home).expanduser() if codex_home else Path.home() / ".codex") / "kaomoji-agents.json"
+SCRIPT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SCRIPT_ROOT / "lib"))
+
+try:
+    from kaomoji_core import (  # type: ignore[import-not-found]
+        face_for,
+        hex_color,
+        load_catalog,
+        read_state,
+        state_path,
+        write_state,
+    )
+except ImportError:  # Keep on/off/status usable when only this file is copied.
+    import tempfile
+    from datetime import datetime, timezone
+
+    _FALLBACK_FACE = "(◕‿◕)"
+
+    def state_path() -> Path:
+        explicit = os.environ.get("KAOMOJI_STATE_FILE")
+        if explicit:
+            return Path(explicit).expanduser()
+        root = os.environ.get("CODEX_HOME")
+        return (Path(root).expanduser() if root else Path.home() / ".codex") / "kaomoji-agents.json"
+
+    def read_state(path: Optional[Path] = None) -> dict[str, Any]:
+        target = path or state_path()
+        try:
+            payload = json.loads(target.read_text(encoding="utf-8"))
+            if isinstance(payload, dict):
+                return payload
+        except (FileNotFoundError, OSError, json.JSONDecodeError, TypeError):
+            pass
+        return {"enabled": True, "version": 2}
+
+    def write_state(path: Optional[Path] = None, **updates: Any) -> Path:
+        target = path or state_path()
+        target.parent.mkdir(parents=True, exist_ok=True)
+        payload = read_state(target)
+        payload.setdefault("enabled", True)
+        payload.update(updates)
+        payload["version"] = 2
+        payload["updated_at"] = datetime.now(timezone.utc).isoformat()
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=target.parent, delete=False) as handle:
+            json.dump(payload, handle, ensure_ascii=False, indent=2)
+            handle.write("\n")
+            temporary = Path(handle.name)
+        os.replace(temporary, target)
+        return target
+
+    def load_catalog(plugin_root: Optional[str] = None) -> dict[str, Any]:
+        return {"faces": {"happy": [_FALLBACK_FACE]}, "words": {"happy": []}, "priority": ["happy"], "rarity": {}, "rarityColors": {"common": "#a7b0c0"}, "glowBright": "#fff7ad", "glowDim": "#f59e0b"}
+
+    def face_for(prompt: str, catalog: Optional[dict[str, Any]] = None) -> tuple[str, str, str]:
+        return "happy", _FALLBACK_FACE, "common"
+
+    def hex_color(value: str, fallback: str = "#a7b0c0") -> tuple[int, int, int]:
+        raw = value.lstrip("#")
+        if len(raw) != 6:
+            raw = fallback.lstrip("#")
+        try:
+            return int(raw[0:2], 16), int(raw[2:4], 16), int(raw[4:6], 16)
+        except ValueError:
+            return 167, 176, 192
 
 
-def read_state(path: Path) -> dict[str, object]:
-    try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
-        if isinstance(payload, dict):
-            return payload
-    except (FileNotFoundError, OSError, json.JSONDecodeError):
-        pass
-    return {"enabled": True, "version": 1}
-
-
-def write_state(path: Path, enabled: bool) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    payload = {
-        "enabled": enabled,
-        "version": 1,
-        "updated_at": datetime.now(timezone.utc).isoformat(),
-    }
-    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as handle:
-        json.dump(payload, handle, ensure_ascii=False, indent=2)
-        handle.write("\n")
-        temporary = Path(handle.name)
-    os.replace(temporary, path)
+RESET = "\033[0m"
+BOLD = "\033[1m"
+CLEAR_LINE = "\033[2K"
 
 
 def print_status(json_output: bool) -> int:
@@ -50,33 +91,118 @@ def print_status(json_output: bool) -> int:
         "enabled": bool(state.get("enabled", True)),
         "state_file": str(path),
         "configured": path.exists(),
+        "activity": state.get("activity", "idle"),
+        "mood": state.get("mood"),
+        "face": state.get("face"),
+        "rarity": state.get("rarity"),
     }
     if json_output:
         print(json.dumps(payload, ensure_ascii=False))
     else:
         mode = "ON" if payload["enabled"] else "OFF"
         source = "default" if not payload["configured"] else str(path)
-        print(f"Kaomoji Agents: {mode} ({source})")
+        current = payload["face"] or "(◕‿◕)"
+        print(f"Kaomoji Agents: {mode} · {current} ({source})")
     return 0
+
+
+def color_enabled(no_color: bool) -> bool:
+    return not no_color and sys.stdout.isatty() and os.environ.get("TERM") != "dumb"
+
+
+def hsl_color(tick: int) -> tuple[int, int, int]:
+    red, green, blue = colorsys.hls_to_rgb((tick % 360) / 360, 0.62, 1.0)
+    return round(red * 255), round(green * 255), round(blue * 255)
+
+
+def render_line(
+    state: dict[str, Any],
+    catalog: dict[str, Any],
+    tick: int,
+    use_color: bool,
+    clear_line: bool = True,
+) -> str:
+    prefix = CLEAR_LINE if clear_line else ""
+    if not bool(state.get("enabled", True)):
+        text = "  kaomoji  OFF  ·  companion paused"
+        return f"{prefix}{text}"
+
+    mood = str(state.get("mood") or "happy")
+    face = str(state.get("face") or face_for("", catalog)[1])
+    rarity = str(state.get("rarity") or face_for("", catalog)[2])
+    activity = str(state.get("activity") or "idle")
+    marker = "●" if activity == "working" else "○"
+    color = catalog.get("rarityColors", {}).get(rarity, "#a7b0c0")
+    bold = rarity in {"epic", "legendary", "mythic"}
+
+    if rarity == "legendary":
+        color = catalog.get("glowBright", "#fff7ad") if tick % 2 == 0 else catalog.get("glowDim", "#f59e0b")
+    elif rarity == "mythic":
+        red, green, blue = hsl_color(tick * 8)
+        color = f"#{red:02x}{green:02x}{blue:02x}"
+
+    if use_color:
+        red, green, blue = hex_color(str(color))
+        painted = f"\033[38;2;{red};{green};{blue}m"
+        style = BOLD if bold else ""
+        face_text = f"{painted}{style}{face}{RESET}"
+        marker_text = f"{painted}{marker}{RESET}"
+    else:
+        face_text = face
+        marker_text = marker
+
+    return f"{prefix}  {marker_text} {face_text}  {mood} · {rarity} · Codex context"
+
+
+def run_live(once: bool, no_color: bool, interval: float) -> int:
+    catalog = load_catalog(
+        os.environ.get("PLUGIN_ROOT")
+        or os.environ.get("KAOMOJI_PLUGIN_ROOT")
+        or str(SCRIPT_ROOT)
+    )
+    use_color = color_enabled(no_color)
+    tick = 0
+    try:
+        while True:
+            line = render_line(read_state(), catalog, tick, use_color, clear_line=not once)
+            print(f"\r{line}", end="", flush=True)
+            if once:
+                print()
+                return 0
+            tick += 1
+            time.sleep(max(0.05, interval))
+    except KeyboardInterrupt:
+        print(f"\r{CLEAR_LINE}", end="", flush=True)
+        return 0
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(
         prog="kaomoji",
-        description="Control the Kaomoji Agents response mode used by Codex CLI.",
+        description="Control the Kaomoji Agents Codex companion panel.",
     )
-    parser.add_argument("action", nargs="?", choices=["on", "off", "enable", "disable", "status"] , default="status")
+    parser.add_argument(
+        "action",
+        nargs="?",
+        choices=["on", "off", "enable", "disable", "status", "live"],
+        default="status",
+    )
     parser.add_argument("--json", action="store_true", dest="json_output")
+    parser.add_argument("--once", action="store_true", help="Render one live-panel frame and exit.")
+    parser.add_argument("--no-color", action="store_true", help="Disable ANSI colors in the live panel.")
+    parser.add_argument("--interval", type=float, default=0.35, help="Live-panel refresh interval in seconds.")
     args = parser.parse_args()
 
     if args.action == "status":
         return print_status(args.json_output)
+    if args.action == "live":
+        return run_live(args.once, args.no_color, args.interval)
     if args.action in {"on", "enable"}:
-        write_state(state_path(), True)
-        print("Kaomoji Agents: ON — the next Codex turns may end with a context-aware kaomoji.")
+        write_state(enabled=True, activity="idle")
+        print("Kaomoji Agents: ON — live companion enabled.")
         return 0
-    write_state(state_path(), False)
-    print("Kaomoji Agents: OFF — Codex responses return to their normal style.")
+    write_state(enabled=False, activity="disabled")
+    print("Kaomoji Agents: OFF — live companion paused.")
     return 0
 
 
