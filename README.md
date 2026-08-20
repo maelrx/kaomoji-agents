@@ -34,6 +34,8 @@ It is deliberately small. It does not call an API, open a network connection, re
 > **Important implementation detail**
 >
 > OpenCode exposes a public TUI slot API, so its adapter can render beside the status row. Codex exposes skills, hooks, and plugin lifecycle controls, but not a public equivalent of OpenCode’s arbitrary TUI slot. The Codex adapter therefore decorates the model’s natural-language response through `UserPromptSubmit` context. Code, commands, JSON, YAML, logs, diffs, tables, and exact-format output are left alone.
+>
+> For the same reason, the Codex side does not invent a custom `/kaomoji` slash command. Use the inspectable `kaomoji on/off/status` companion CLI for response mode and `/plugins` + `Space` for the plugin itself.
 
 ## Compatibility snapshot
 
@@ -101,7 +103,13 @@ The state file is local to Codex at `$CODEX_HOME/kaomoji-agents.json` (normally 
 
 ## Install in OpenCode
 
-The repository includes a ready-to-run TUI config. From the repository root:
+The repository includes a ready-to-run TUI config and an explicit dependency boundary. From the repository root, install the adapter dependencies once:
+
+```bash
+npm install --prefix opencode --ignore-scripts --package-lock=false
+```
+
+Then start OpenCode with the repository TUI config:
 
 ```bash
 OPENCODE_TUI_CONFIG="$PWD/opencode/tui.json" opencode
@@ -133,6 +141,7 @@ The OpenCode adapter persists its own display preference through the TUI key-val
 kaomoji-agents/
 ├── .agents/plugins/marketplace.json  # Codex Git/local marketplace entry
 ├── .codex-plugin/plugin.json         # Codex plugin manifest
+├── .github/workflows/ci.yml           # JSON + Python checks on push/PR
 ├── assets/kaomoji-agents.svg         # Marketplace identity asset
 ├── bin/kaomoji                       # on / off / status command
 ├── hooks/
@@ -175,6 +184,7 @@ python3 -m json.tool .codex-plugin/plugin.json >/dev/null
 python3 -m json.tool .agents/plugins/marketplace.json >/dev/null
 python3 -m json.tool hooks/hooks.json >/dev/null
 python3 -m json.tool opencode/data/kaomoji.json >/dev/null
+python3 -m json.tool opencode/tui.json >/dev/null
 ```
 
 For the official integration contracts, see:
