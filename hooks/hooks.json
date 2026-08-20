@@ -1,0 +1,31 @@
+{
+  "description": "Local Codex hooks for the Kaomoji Agents response mode.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$PLUGIN_ROOT/hooks/kaomoji_hook.py\"",
+            "commandWindows": "py -3 \"%PLUGIN_ROOT%\\hooks\\kaomoji_hook.py\"",
+            "statusMessage": "Loading Kaomoji mode",
+            "additionalContextLimit": 1000
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$PLUGIN_ROOT/hooks/kaomoji_hook.py\"",
+            "commandWindows": "py -3 \"%PLUGIN_ROOT%\\hooks\\kaomoji_hook.py\"",
+            "additionalContextLimit": 1000
+          }
+        ]
+      }
+    ]
+  }
+}

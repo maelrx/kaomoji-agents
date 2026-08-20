@@ -1,0 +1,16 @@
+{
+  "name": "kaomoji-agents",
+  "version": "1.0.0",
+  "description": "Context-aware kaomoji for OpenCode and Codex CLI.",
+  "private": false,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "python": ">=3.9"
+  },
+  "scripts": {
+    "test": "python3 -m unittest discover -s tests -v",
+    "check:json": "python3 -m json.tool .codex-plugin/plugin.json >/dev/null && python3 -m json.tool .agents/plugins/marketplace.json >/dev/null && python3 -m json.tool hooks/hooks.json >/dev/null && python3 -m json.tool opencode/data/kaomoji.json >/dev/null && python3 -m json.tool opencode/tui.json >/dev/null",
+    "check": "npm run check:json && npm test"
+  }
+}

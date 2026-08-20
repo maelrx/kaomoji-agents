@@ -1,0 +1,42 @@
+{
+  "name": "kaomoji-agents",
+  "version": "1.0.0",
+  "description": "Context-aware kaomoji for Codex CLI, with a reversible response mode and local lifecycle hooks.",
+  "author": {
+    "name": "maelrx",
+    "url": "https://github.com/maelrx"
+  },
+  "homepage": "https://github.com/maelrx/kaomoji-agents",
+  "repository": "https://github.com/maelrx/kaomoji-agents",
+  "license": "MIT",
+  "keywords": [
+    "kaomoji",
+    "codex",
+    "codex-cli",
+    "open-code",
+    "opencode",
+    "skills",
+    "hooks",
+    "productivity"
+  ],
+  "skills": "./skills/",
+  "hooks": "./hooks/hooks.json",
+  "interface": {
+    "displayName": "Kaomoji Agents",
+    "shortDescription": "Context-aware kaomoji for OpenCode and Codex",
+    "longDescription": "Adds a small, local-only kaomoji layer to Codex responses and an animated TUI widget to OpenCode. The mode is reversible and never changes code, logs, commands, or structured output.",
+    "developerName": "maelrx",
+    "category": "Productivity",
+    "capabilities": [
+      "Skills"
+    ],
+    "websiteURL": "https://github.com/maelrx/kaomoji-agents",
+    "brandColor": "#ff6bcb",
+    "logo": "./assets/kaomoji-agents.svg",
+    "defaultPrompt": [
+      "Use the kaomoji skill for this response.",
+      "Turn kaomoji mode on for my Codex session.",
+      "Show me the current kaomoji mode status."
+    ]
+  }
+}

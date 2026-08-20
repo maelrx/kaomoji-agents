@@ -1,0 +1,10 @@
+{
+  "name": "kaomoji-agents-opencode",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@opencode-ai/plugin": "1.18.18",
+    "solid-js": "^1.9.9"
+  }
+}
